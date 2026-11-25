@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="format-detection" content="telephone=no">
+  <title>Рыбный магазин</title>
+  <link rel="stylesheet" href="style.css?v=3">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-fish" viewBox="0 0 24 24"><path d="M2.5 12c2.8-4.6 8.6-6 12.6-2.6L20.5 6v12l-5.4-3.4C11.1 18 5.3 16.6 2.5 12z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="7.4" cy="11.2" r="1.1" fill="currentColor"/></symbol>
+    <symbol id="i-snow" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6"/><path d="M9.5 3.8 12 6l2.5-2.2M9.5 20.2 12 18l2.5 2.2M3.6 10.4l3.2-.9-.8-3.2M20.4 13.6l-3.2.9.8 3.2M6 17.7l.8-3.2-3.2-.9M18 6.3l-.8 3.2 3.2.9"/></g></symbol>
+    <symbol id="i-roe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="9" r="3"/><circle cx="15.5" cy="8" r="3"/><circle cx="12" cy="15" r="3"/><circle cx="18" cy="15.5" r="2.4"/><circle cx="5.8" cy="16" r="2.4"/></g><g fill="currentColor"><circle cx="7.2" cy="8.2" r=".8"/><circle cx="14.7" cy="7.2" r=".8"/><circle cx="11.2" cy="14.2" r=".8"/></g></symbol>
+    <symbol id="i-shrimp" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6h7.5a6.5 6.5 0 0 1 0 13H11a3 3 0 0 1-3-3"/><path d="M8 16c-1.5.2-3 1.4-3.5 3l3.5-.5M13 6v4.5M16.8 7.2l-2.3 3.9M19.3 10.5l-4.1 2.1M6 6c-1.8 0-3-1.2-3-2.5M6 6c0-1.8 1-3 2.5-3.5"/></g></symbol>
+    <symbol id="i-smoke" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 15.5c2.6-3.8 7.7-4.8 11.2-1.9l4.3-3v9.8l-4.3-3c-3.5 2.9-8.6 1.9-11.2-1.9z"/><path d="M8 9c-1-1.3 1-2.2 0-3.6M11.5 8.5c-1-1.3 1-2.2 0-3.6"/></g></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7.5 12.3 3 3 6-6.3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+  <div id="app">
+    <header class="top">
+      <div class="brand">
+        <svg class="logo" aria-hidden="true"><use href="#i-fish"/></svg>
+        <div>
+          <div class="shop-name" id="shopName">Рыбный магазин</div>
+          <div class="shop-sub" id="shopSub">Свежая рыба и морепродукты</div>
+        </div>
+      </div>
+      <button class="link-btn" id="ordersBtn" type="button">Мои заказы</button>
+    </header>
+
+    <!-- Каталог -->
+    <section id="screen-catalog" class="screen active">
+      <nav class="cats" id="cats"></nav>
+      <div id="products" class="products"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+      <footer class="foot">
+        <button type="button" class="foot-support" id="supportBtn">Написать в поддержку</button>
+        <nav>
+          <a href="/legal/terms" data-legal="terms">Соглашение</a>
+          <a href="/legal/privacy" data-legal="privacy">Конфиденциальность</a>
+          <a href="/legal/about" data-legal="about">Правообладатель</a>
+        </nav>
+      </footer>
+    </section>
+
+    <!-- Корзина и оформление -->
+    <section id="screen-checkout" class="screen">
+      <h2 class="title">Ваш заказ</h2>
+      <div id="cartList" class="cart-list"></div>
+      <div class="note" id="weightNote">Весовой товар: точный вес и сумма уточняются при сборке, менеджер позвонит для подтверждения.</div>
+
+      <form id="form" class="form" novalidate>
+        <label class="field">
+          <span>Имя</span>
+          <input id="name" name="name" autocomplete="given-name" maxlength="100" required>
+        </label>
+
+        <div class="field">
+          <span>Телефон</span>
+          <div class="phone-row">
+            <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 (900) 000-00-00" maxlength="20" required>
+            <button type="button" class="ghost-btn" id="sharePhone" hidden>Взять из профиля</button>
+          </div>
+          <small class="hint" id="phoneHint"></small>
+        </div>
+
+        <div class="field" id="deliveryField">
+          <span>Получение</span>
+          <div class="seg" role="radiogroup">
+            <label><input type="radio" name="delivery_type" value="pickup" checked><span>Самовывоз</span></label>
+            <label><input type="radio" name="delivery_type" value="delivery"><span>Доставка</span></label>
+          </div>
+          <small class="hint" id="pickupHint"></small>
+        </div>
+
+        <label class="field" id="addressField" hidden>
+          <span>Адрес доставки</span>
+          <textarea id="address" name="address" rows="2" maxlength="300" placeholder="Улица, дом, подъезд, квартира"></textarea>
+        </label>
+
+        <label class="field">
+          <span>Когда удобно <em>(необязательно)</em></span>
+          <input id="desired_time" name="desired_time" maxlength="100" placeholder="Например: завтра после 18:00">
+        </label>
+
+        <label class="field">
+          <span>Комментарий <em>(необязательно)</em></span>
+          <textarea id="comment" name="comment" rows="2" maxlength="1000" placeholder="Разделать, почистить, нарезать на стейки…"></textarea>
+        </label>
+
+        <div class="field" id="payField">
+          <span>Оплата</span>
+          <div class="seg" role="radiogroup">
+            <label><input type="radio" name="payment_method" value="on_receipt" checked><span>При получении</span></label>
+            <label id="sbpOption"><input type="radio" name="payment_method" value="sbp"><span>СБП онлайн</span></label>
+          </div>
+        </div>
+
+        <label class="consent">
+          <input type="checkbox" id="consent">
+          <span>Я принимаю <a href="/legal/terms" data-legal="terms">пользовательское соглашение</a> и даю
+            <a href="/legal/consent" data-legal="consent">согласие на обработку персональных данных</a>
+            в соответствии с <a href="/legal/privacy" data-legal="privacy">политикой</a></span>
+        </label>
+
+        <div class="error" id="formError" role="alert" hidden></div>
+      </form>
+    </section>
+
+    <!-- Готово -->
+    <section id="screen-done" class="screen">
+      <div class="done">
+        <svg class="done-icon" aria-hidden="true"><use href="#i-check"/></svg>
+        <h2 id="doneTitle">Заявка принята</h2>
+        <p id="doneText">Мы свяжемся с вами для подтверждения.</p>
+        <button class="primary" id="payNowBtn" type="button" hidden>Оплатить через СБП</button>
+        <div class="error" id="doneError" hidden></div>
+        <button class="ghost-btn wide" id="backToCatalog" type="button">Вернуться в каталог</button>
+      </div>
+    </section>
+
+    <!-- Мои заказы -->
+    <section id="screen-orders" class="screen">
+      <h2 class="title">Мои заказы</h2>
+      <div id="ordersList"></div>
+    </section>
+
+    <!-- Документы -->
+    <section id="screen-legal" class="screen">
+      <article class="doc" id="legalDoc"></article>
+    </section>
+
+    <div class="bottom-bar" id="bottomBar" hidden>
+      <button class="primary" id="mainBtn" type="button"></button>
+    </div>
+  </div>
+
+  <div class="fatal" id="fatal" hidden></div>
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="platform.js?v=2"></script>
+  <script src="app.js?v=3"></script>
+</body>
+</html>

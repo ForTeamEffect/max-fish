@@ -1,0 +1,22 @@
+{
+  "name": "max-fish",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Мини-приложение приёма заявок на рыбную продукцию (MAX + Telegram)",
+  "main": "server/index.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "migrate": "node server/migrate.js",
+    "setup-bots": "node scripts/setup-bots.js",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1",
+    "undici": "^6.29.1"
+  }
+}

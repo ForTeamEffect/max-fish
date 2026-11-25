@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f4f7f9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e1a22" media="(prefers-color-scheme: dark)">
+  <title>Заявки — админка</title>
+  <style>
+    :root {
+      --bg:#f4f7f9; --card:#fff; --text:#0f1f2b; --hint:#6b7c89; --accent:#0a7fb5; --accent-soft:rgba(10,127,181,.12);
+      --line:rgba(15,31,43,.1); --danger:#d23c3c; --ok:#1d9a5b; --warn:#b07a00; --radius:14px;
+      --sa-top:env(safe-area-inset-top,0px); --sa-bottom:env(safe-area-inset-bottom,0px);
+      --sa-left:env(safe-area-inset-left,0px); --sa-right:env(safe-area-inset-right,0px);
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#0e1a22; --card:#16252f; --text:#e8f0f5; --hint:#8ea2b0; --accent:#2b9fd6; --accent-soft:rgba(43,159,214,.16);
+        --line:rgba(255,255,255,.1); --warn:#e0a82e; color-scheme: dark; }
+    }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    [hidden] { display:none !important; }
+    body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; -webkit-font-smoothing:antialiased; }
+    button, select, input, textarea { font:inherit; color:inherit; }
+    a { color:var(--accent); }
+    .wrap { max-width:1280px; margin:0 auto; padding:0 calc(12px + var(--sa-right)) calc(24px + var(--sa-bottom)) calc(12px + var(--sa-left)); }
+
+    /* шапка */
+    header { position:sticky; top:0; z-index:10; background:var(--bg); padding:calc(10px + var(--sa-top)) 0 8px; display:flex; align-items:center; gap:10px; }
+    .brand { display:flex; align-items:center; gap:8px; font-weight:700; font-size:17px; margin-right:auto; white-space:nowrap; }
+    .brand svg { width:26px; height:26px; color:var(--accent); flex:none; }
+    .seg { display:flex; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:3px; }
+    .seg button { border:0; background:none; padding:8px 14px; border-radius:9px; font-weight:600; cursor:pointer; min-height:38px; }
+    .seg button.on { background:var(--accent); color:#fff; }
+    .icon-btn { border:1px solid var(--line); background:var(--card); border-radius:12px; width:42px; height:42px; display:grid; place-items:center; cursor:pointer; flex:none; }
+    .icon-btn svg { width:20px; height:20px; }
+
+    /* фильтры */
+    .chips { display:flex; gap:8px; overflow-x:auto; padding:2px 12px 10px; margin:0 -12px; scrollbar-width:none;
+      position:sticky; top:calc(60px + var(--sa-top)); z-index:9; background:var(--bg); }
+    .chips::-webkit-scrollbar { display:none; }
+    .chip { flex:none; border:1px solid var(--line); background:var(--card); border-radius:20px; padding:8px 14px; font-size:14px; cursor:pointer; white-space:nowrap; }
+    .chip.on { background:var(--accent); color:#fff; border-color:transparent; }
+    .chip .n { opacity:.7; margin-left:4px; font-variant-numeric:tabular-nums; }
+
+    /* карточки заказов */
+    .list { display:grid; gap:10px; }
+    /* планшеты: 2 колонки, большие планшеты и ПК: 3 колонки заказов */
+    @media (min-width:760px) {
+      .list { grid-template-columns:1fr 1fr; align-items:start; }
+      .wrap { padding-left:calc(20px + var(--sa-left)); padding-right:calc(20px + var(--sa-right)); }
+      .chips { margin:0 -20px; padding-left:20px; padding-right:20px; }
+      .toolbar .btn { flex:0 0 auto; min-width:160px; }
+    }
+    @media (min-width:1100px) { .list.orders { grid-template-columns:1fr 1fr 1fr; } }
+    @media (min-width:760px) {
+      .prod.open { grid-column:1 / -1; }
+      .prod.open .p-form { grid-template-columns:repeat(4, 1fr); }
+      .prod.open .p-form .full { grid-column:span 2; }
+      .prod.open .p-form .acts { grid-column:3 / -1; }
+    }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:14px; }
+    .order.st-new { box-shadow:inset 4px 0 0 var(--accent); }
+    .o-head { display:flex; align-items:center; gap:8px; }
+    .o-num { font-weight:700; font-size:17px; }
+    .o-time { color:var(--hint); font-size:13px; margin-right:auto; }
+    .badge { font-size:12px; font-weight:600; padding:4px 10px; border-radius:10px; background:var(--accent-soft); color:var(--accent); white-space:nowrap; }
+    .st-done .badge { background:rgba(29,154,91,.14); color:var(--ok); }
+    .st-cancelled .badge { background:rgba(210,60,60,.12); color:var(--danger); }
+    .o-client { display:flex; align-items:center; gap:10px; margin-top:10px; }
+    .o-client .who { flex:1; min-width:0; }
+    .o-client .name { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .o-client .phone { color:var(--hint); font-size:14px; font-variant-numeric:tabular-nums; }
+    .call { display:flex; align-items:center; gap:6px; background:var(--ok); color:#fff; text-decoration:none; font-weight:600; border-radius:12px; padding:0 14px; height:44px; flex:none; }
+    .call svg { width:18px; height:18px; }
+    .meta { margin-top:10px; display:grid; gap:4px; font-size:14px; }
+    .meta .row { display:flex; gap:8px; }
+    .meta .k { color:var(--hint); flex:none; width:74px; }
+    .meta .v { min-width:0; overflow-wrap:anywhere; }
+    .items { margin:10px 0 0; padding:10px 0 0; border-top:1px solid var(--line); list-style:none; display:grid; gap:4px; font-size:14px; }
+    .items li { display:flex; gap:8px; }
+    .items .nm { flex:1; min-width:0; }
+    .items .q { color:var(--hint); white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .items .s { white-space:nowrap; font-variant-numeric:tabular-nums; min-width:70px; text-align:right; }
+    .total { display:flex; justify-content:space-between; align-items:baseline; margin-top:8px; padding-top:8px; border-top:1px solid var(--line); }
+    .total b { font-size:17px; }
+    .pay-succeeded { color:var(--ok); font-weight:600; } .pay-pending { color:var(--warn); font-weight:600; }
+    .actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+    .actions .full { grid-column:1 / -1; }
+    .btn { min-height:44px; border-radius:12px; border:1px solid var(--line); background:var(--card); padding:0 14px; font-weight:600; cursor:pointer; }
+    .btn.pri { background:var(--accent); color:#fff; border-color:transparent; }
+    .btn.danger { color:var(--danger); }
+    .btn:disabled { opacity:.5; }
+    select.btn { appearance:none; -webkit-appearance:none; padding-right:30px;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7c89' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat:no-repeat; background-position:right 8px center; background-size:18px; }
+    details.note { margin-top:10px; }
+    details.note summary { color:var(--hint); font-size:14px; cursor:pointer; list-style:none; }
+    details.note summary::-webkit-details-marker { display:none; }
+    details.note summary::before { content:'+ '; }
+    details.note[open] summary::before { content:'− '; }
+    textarea, input:not([type=checkbox]), select { font-size:16px; } /* без автоприближения в iOS */
+    .field textarea, .field input, .field select { width:100%; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px; }
+    details.note textarea { width:100%; margin-top:6px; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px; resize:vertical; }
+
+    /* товары */
+    .toolbar { display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+    .toolbar .btn { flex:1; min-width:140px; }
+    .p-cat { font-size:13px; color:var(--hint); font-weight:600; text-transform:uppercase; letter-spacing:.03em; margin:14px 4px 6px; }
+    .prod { padding:0; overflow:hidden; }
+    .p-row { display:flex; align-items:center; gap:10px; padding:12px 14px; cursor:pointer; }
+    .p-row .info { flex:1; min-width:0; }
+    .p-row .nm { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .p-row .pr { color:var(--hint); font-size:14px; }
+    .prod.off .nm, .prod.off .pr { opacity:.5; }
+    .switch { position:relative; width:50px; height:30px; flex:none; }
+    .switch input { opacity:0; width:100%; height:100%; margin:0; position:absolute; cursor:pointer; z-index:1; }
+    .switch span { position:absolute; inset:0; background:var(--line); border-radius:15px; transition:.2s; }
+    .switch span::after { content:''; position:absolute; left:3px; top:3px; width:24px; height:24px; background:#fff; border-radius:50%; transition:.2s; box-shadow:0 1px 3px rgba(0,0,0,.25); }
+    .switch input:checked + span { background:var(--ok); }
+    .switch input:checked + span::after { transform:translateX(20px); }
+    .p-form { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:0 14px 14px; border-top:1px solid var(--line); padding-top:12px; }
+    .p-form .full { grid-column:1 / -1; }
+    .field { display:grid; gap:4px; }
+    .field > span { font-size:12px; color:var(--hint); font-weight:600; }
+    .p-form .acts { grid-column:1 / -1; display:flex; gap:8px; align-self:end; }
+    .p-form .acts .btn { flex:1; }
+
+    /* вход */
+    .login { max-width:360px; margin:12vh auto 0; display:grid; gap:10px; }
+    .login h1 { display:flex; align-items:center; gap:8px; font-size:22px; margin:0 0 8px; }
+    .login h1 svg { width:30px; height:30px; color:var(--accent); }
+    .login input { width:100%; padding:12px; border-radius:12px; border:1px solid var(--line); background:var(--card); }
+    .err { color:var(--danger); }
+    .empty { text-align:center; color:var(--hint); padding:40px 0; }
+    .muted { color:var(--hint); font-size:14px; }
+
+    .toast { position:fixed; left:50%; bottom:calc(20px + var(--sa-bottom)); transform:translateX(-50%); z-index:50;
+      background:rgba(15,31,43,.92); color:#fff; padding:10px 16px; border-radius:12px; font-size:14px; max-width:calc(100% - 32px); }
+
+    @media (max-width:380px) {
+      .brand span { display:none; }
+      .seg button { padding:8px 11px; }
+      .call span { display:none; }
+      .call { padding:0 12px; }
+    }
+  </style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-fish" viewBox="0 0 24 24"><path d="M2.5 12c2.8-4.6 8.6-6 12.6-2.6L20.5 6v12l-5.4-3.4C11.1 18 5.3 16.6 2.5 12z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="7.4" cy="11.2" r="1.1" fill="currentColor"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 3.5h3.2l1.6 4.2-2.1 1.4a11 11 0 0 0 5.2 5.2l1.4-2.1 4.2 1.6V17a2 2 0 0 1-2 2A15 15 0 0 1 3 5.5a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l4-4-4-4M14 12H4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+<div class="wrap" id="root"></div>
+<div class="toast" id="toast" hidden></div>
+<script>
+(function () {
+  'use strict';
+  const STATUS = { new: 'Новая', confirmed: 'Подтверждена', assembling: 'Собирается', delivering: 'В доставке', done: 'Выполнена', cancelled: 'Отменена' };
+  // Следующий шаг для большой кнопки
+  const NEXT = { new: ['confirmed', 'Подтвердить'], confirmed: ['assembling', 'Собирается'], assembling: ['delivering', 'Передать в доставку'], delivering: ['done', 'Выполнена'] };
+  const PAY = { none: '—', pending: 'ждёт оплаты', succeeded: 'оплачено', canceled: 'отменена', refunded: 'возврат' };
+  const FILTERS = [['active', 'Активные'], ['new', 'Новые'], ['confirmed', 'Подтверждённые'], ['assembling', 'Собираются'], ['delivering', 'В доставке'], ['done', 'Выполненные'], ['cancelled', 'Отменённые'], ['all', 'Все']];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const money = (n) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' ₽';
+  const qty = (n) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 3 });
+  const icon = (n) => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;
+  const root = document.getElementById('root');
+  let token = ''; try { token = localStorage.getItem('adminToken') || ''; } catch (e) {}
+  let tab = 'orders', filter = 'active', lastMaxId = 0, cats = [], allOrders = [];
+  let openProduct = null;
+
+  function toast(t) {
+    const el = document.getElementById('toast');
+    el.textContent = t; el.hidden = false;
+    clearTimeout(toast._t); toast._t = setTimeout(() => { el.hidden = true; }, 2500);
+  }
+
+  async function api(path, opts = {}) {
+    const r = await fetch('/api/admin' + path, { ...opts, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+    if (r.status === 401) { logout(); throw new Error('Сессия истекла'); }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Ошибка ' + r.status);
+    return d;
+  }
+  function logout() { token = ''; try { localStorage.removeItem('adminToken'); } catch (e) {} renderLogin(); }
+
+  function renderLogin(err) {
+    root.innerHTML = `<form class="login" id="lf"><h1>${icon('fish')} Вход в админку</h1>
+      <input id="lg" placeholder="Логин" autocomplete="username" autocapitalize="off" required>
+      <input type="password" id="pw" placeholder="Пароль" autocomplete="current-password" required>
+      <button class="btn pri">Войти</button>${err ? `<div class="err">${esc(err)}</div>` : ''}</form>`;
+    document.getElementById('lf').onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ login: document.getElementById('lg').value.trim(), password: document.getElementById('pw').value }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) return renderLogin(d.error || 'Ошибка входа');
+        token = d.token;
+        try { localStorage.setItem('adminToken', token); } catch (e) {}
+        renderShell();
+      } catch (e) { renderLogin('Нет соединения с сервером'); }
+    };
+  }
+
+  function renderShell() {
+    root.innerHTML = `<header>
+        <div class="brand">${icon('fish')}<span>Админка</span></div>
+        <div class="seg"><button data-tab="orders" class="${tab === 'orders' ? 'on' : ''}">Заявки</button><button data-tab="products" class="${tab === 'products' ? 'on' : ''}">Товары</button></div>
+        <button class="icon-btn" id="out" title="Выйти" aria-label="Выйти">${icon('out')}</button>
+      </header><main id="main"><div class="empty">Загрузка…</div></main>`;
+    root.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { tab = b.dataset.tab; renderShell(); });
+    document.getElementById('out').onclick = () => { if (confirm('Выйти из админки?')) logout(); };
+    tab === 'orders' ? loadOrders() : renderProducts();
+  }
+
+  // ---------- заявки ----------
+  async function loadOrders() {
+    try { allOrders = await api('/orders?status=all'); } catch (e) { document.getElementById('main').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+    const maxId = allOrders.reduce((m, o) => Math.max(m, Number(o.id)), 0);
+    if (lastMaxId && maxId > lastMaxId) beep();
+    lastMaxId = Math.max(lastMaxId, maxId);
+    renderOrders();
+  }
+
+  function matches(o, f) {
+    if (f === 'all') return true;
+    if (f === 'active') return !['done', 'cancelled'].includes(o.status);
+    return o.status === f;
+  }
+
+  function renderOrders() {
+    const main = document.getElementById('main');
+    if (!main) return;
+    const list = allOrders.filter((o) => matches(o, filter));
+    main.innerHTML = `<nav class="chips">${FILTERS.map(([k, t]) => {
+      const n = allOrders.filter((o) => matches(o, k)).length;
+      return `<button class="chip ${filter === k ? 'on' : ''}" data-f="${k}">${t}<span class="n">${n}</span></button>`;
+    }).join('')}</nav>` +
+      (list.length ? `<div class="list orders">${list.map(orderHtml).join('')}</div>` : '<div class="empty">Заявок нет</div>');
+    const active = main.querySelector('.chip.on');
+    if (active) active.scrollIntoView({ block: 'nearest', inline: 'center' });
+
+    main.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => { filter = b.dataset.f; renderOrders(); });
+    main.querySelectorAll('[data-next]').forEach((b) => b.onclick = () => setStatus(b.dataset.id, b.dataset.next, b));
+    main.querySelectorAll('select[data-st]').forEach((s) => s.onchange = () => {
+      if (s.value === 'cancelled' && !confirm('Отменить заявку? Клиенту придёт уведомление.')) { s.value = s.dataset.cur; return; }
+      setStatus(s.dataset.st, s.value, s);
+    });
+    main.querySelectorAll('[data-paid]').forEach((b) => b.onclick = async () => {
+      if (!confirm('Отметить заказ как оплаченный?')) return;
+      try { await api('/orders/' + b.dataset.paid, { method: 'PATCH', body: { payment_status: 'succeeded' } }); toast('Отмечено как оплаченный'); loadOrders(); } catch (e) { toast(e.message); }
+    });
+    main.querySelectorAll('textarea[data-note]').forEach((t) => t.onchange = () =>
+      api('/orders/' + t.dataset.note, { method: 'PATCH', body: { admin_note: t.value } })
+        .then(() => { toast('Заметка сохранена'); const o = allOrders.find((x) => String(x.id) === t.dataset.note); if (o) o.admin_note = t.value; })
+        .catch((e) => toast(e.message)));
+  }
+
+  async function setStatus(id, status, el) {
+    if (el) el.disabled = true;
+    try {
+      await api('/orders/' + id, { method: 'PATCH', body: { status } });
+      toast(`№${id}: ${STATUS[status]}`);
+      await loadOrders();
+    } catch (e) { toast(e.message); if (el) el.disabled = false; }
+  }
+
+  function orderHtml(o) {
+    const d = new Date(o.created_at);
+    const today = new Date().toDateString() === d.toDateString();
+    const time = today ? 'сегодня ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+      : d.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const tel = String(o.phone).replace(/[^\d+]/g, '');
+    const src = o.platform === 'max' ? 'MAX' : o.platform === 'telegram' ? 'Telegram' : 'браузер';
+    const next = NEXT[o.status];
+    const mapUrl = o.address ? 'https://yandex.ru/maps/?text=' + encodeURIComponent(o.address) : '';
+    return `<article class="card order st-${o.status}">
+      <div class="o-head"><span class="o-num">№${o.id}</span><span class="o-time">${esc(time)} · ${src}</span><span class="badge">${STATUS[o.status]}</span></div>
+      <div class="o-client">
+        <div class="who"><div class="name">${esc(o.customer_name)}</div><div class="phone">${esc(o.phone)}</div></div>
+        <a class="call" href="tel:${esc(tel)}">${icon('phone')}<span>Позвонить</span></a>
+      </div>
+      <div class="meta">
+        <div class="row"><span class="k">Получение</span><span class="v">${o.delivery_type === 'delivery'
+          ? `Доставка: <a href="${esc(mapUrl)}" target="_blank" rel="noopener">${esc(o.address)}</a>` : 'Самовывоз'}</span></div>
+        ${o.desired_time ? `<div class="row"><span class="k">Когда</span><span class="v">${esc(o.desired_time)}</span></div>` : ''}
+        ${o.comment ? `<div class="row"><span class="k">Коммент.</span><span class="v">${esc(o.comment)}</span></div>` : ''}
+      </div>
+      <ul class="items">${o.items.map((i) => `<li><span class="nm">${esc(i.name)}</span><span class="q">${qty(i.qty)} ${esc(i.unit)}</span><span class="s">${money(i.sum)}</span></li>`).join('')}</ul>
+      <div class="total"><span class="muted">${o.payment_method === 'sbp' ? 'СБП' : 'При получении'} · <span class="pay-${o.payment_status}">${PAY[o.payment_status]}</span></span><b>${money(o.total)}</b></div>
+      <div class="actions">
+        ${next ? `<button class="btn pri full" data-next="${next[0]}" data-id="${o.id}">${next[1]}</button>` : ''}
+        <select class="btn" data-st="${o.id}" data-cur="${o.status}" aria-label="Статус">${Object.entries(STATUS).map(([k, t]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        ${o.payment_status !== 'succeeded' && o.status !== 'cancelled' ? `<button class="btn" data-paid="${o.id}">Оплачен</button>` : '<span></span>'}
+      </div>
+      <details class="note" ${o.admin_note ? 'open' : ''}><summary>Заметка</summary>
+        <textarea data-note="${o.id}" rows="2" placeholder="Видна только вам">${esc(o.admin_note || '')}</textarea></details>
+    </article>`;
+  }
+
+  function beep() {
+    try { const c = new AudioContext(), o = c.createOscillator(); o.frequency.value = 880; o.connect(c.destination); o.start(); o.stop(c.currentTime + .25); } catch (e) {}
+    try { navigator.vibrate && navigator.vibrate(200); } catch (e) {}
+    if (document.hidden) document.title = '(!) Новая заявка';
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { document.title = 'Заявки — админка'; if (token && tab === 'orders' && !editing()) loadOrders(); }
+  });
+
+  // ---------- товары ----------
+  async function renderProducts() {
+    const main = document.getElementById('main');
+    let prods;
+    try { [cats, prods] = await Promise.all([api('/categories'), api('/products')]); } catch (e) { main.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+    const catOpts = (sel) => `<option value="">Без категории</option>` + cats.map((c) => `<option value="${c.id}" ${String(sel) === String(c.id) ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+    const form = (p) => `<form class="p-form" data-form="${p.id || 'new'}">
+        <label class="field full"><span>Название</span><input name="name" value="${esc(p.name || '')}" required></label>
+        <label class="field full"><span>Описание</span><input name="description" value="${esc(p.description || '')}"></label>
+        <label class="field full"><span>Категория</span><select name="category_id">${catOpts(p.category_id)}</select></label>
+        <label class="field"><span>Цена, ₽</span><input name="price" type="number" inputmode="decimal" step="0.01" min="0" value="${p.price ?? ''}" required></label>
+        <label class="field"><span>Единица</span><select name="unit">${['кг', 'шт', 'уп', 'г'].map((u) => `<option ${p.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select></label>
+        <label class="field"><span>Шаг (+/−)</span><input name="step" type="number" inputmode="decimal" step="0.001" min="0.001" value="${p.step ?? 1}"></label>
+        <label class="field"><span>Минимум</span><input name="min_qty" type="number" inputmode="decimal" step="0.001" min="0.001" value="${p.min_qty ?? 1}"></label>
+        <label class="field full"><span>Фото (ссылка)</span><input name="image_url" type="url" inputmode="url" value="${esc(p.image_url || '')}" placeholder="https://…"></label>
+        <label class="field"><span>Порядок</span><input name="sort" type="number" inputmode="numeric" value="${p.sort ?? 0}"></label>
+        <input type="hidden" name="in_stock" value="${p.in_stock !== false ? '1' : '0'}">
+        <div class="acts">
+          ${p.id ? '<button type="button" class="btn danger" data-del>Удалить</button>' : '<button type="button" class="btn" data-cancel>Отмена</button>'}
+          <button class="btn pri">Сохранить</button>
+        </div>
+      </form>`;
+    const card = (p) => `<div class="card prod ${p.in_stock ? '' : 'off'} ${String(openProduct) === String(p.id) ? 'open' : ''}" data-id="${p.id}">
+        <div class="p-row" data-toggle="${p.id}">
+          <div class="info"><div class="nm">${esc(p.name)}</div><div class="pr">${money(p.price)} / ${esc(p.unit)}${p.in_stock ? '' : ' · нет в наличии'}</div></div>
+          <label class="switch" title="В наличии" onclick="event.stopPropagation()"><input type="checkbox" data-stock="${p.id}" ${p.in_stock ? 'checked' : ''}><span></span></label>
+        </div>
+        ${String(openProduct) === String(p.id) ? form(p) : ''}
+      </div>`;
+
+    const groups = [...cats.map((c) => ({ c, items: prods.filter((p) => p.category_id === c.id) })),
+      { c: { name: 'Без категории' }, items: prods.filter((p) => !p.category_id || !cats.some((c) => c.id === p.category_id)) }]
+      .filter((g) => g.items.length);
+
+    main.innerHTML = `<div class="toolbar"><button class="btn pri" id="addProd">+ Товар</button><button class="btn" id="addCat">+ Категория</button></div>
+      ${openProduct === 'new' ? `<div class="card prod">${form({ unit: 'кг', step: 0.5, min_qty: 0.5, in_stock: true })}</div>` : ''}
+      ${groups.map((g) => `<div class="p-cat">${esc(g.c.name)}</div><div class="list">${g.items.map(card).join('')}</div>`).join('')}
+      <p class="muted" style="margin-top:16px">Нажмите на товар, чтобы изменить. Переключатель — наличие, сохраняется сразу. Шаг — на сколько меняется количество кнопками «+/−» у покупателя (0,5 — полкило).</p>`;
+
+    main.querySelectorAll('[data-toggle]').forEach((r) => r.onclick = () => {
+      openProduct = String(openProduct) === r.dataset.toggle ? null : r.dataset.toggle;
+      renderProducts();
+    });
+    main.querySelectorAll('[data-stock]').forEach((cb) => cb.onchange = async () => {
+      const p = prods.find((x) => String(x.id) === cb.dataset.stock);
+      try {
+        await api('/products/' + p.id, { method: 'PUT', body: { ...p, in_stock: cb.checked } });
+        toast(cb.checked ? 'В наличии' : 'Скрыт из каталога');
+        renderProducts();
+      } catch (e) { toast(e.message); cb.checked = !cb.checked; }
+    });
+    main.querySelectorAll('form[data-form]').forEach((f) => {
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const body = Object.fromEntries(new FormData(f).entries());
+        body.in_stock = body.in_stock === '1';
+        const id = f.dataset.form;
+        try {
+          await api('/products' + (id !== 'new' ? '/' + id : ''), { method: id !== 'new' ? 'PUT' : 'POST', body });
+          toast('Сохранено'); openProduct = null; renderProducts();
+        } catch (err) { toast(err.message); }
+      };
+      const del = f.querySelector('[data-del]');
+      if (del) del.onclick = async () => {
+        if (!confirm('Удалить товар насовсем? Обычно достаточно выключить наличие.')) return;
+        try { await api('/products/' + f.dataset.form, { method: 'DELETE' }); toast('Удалено'); openProduct = null; renderProducts(); } catch (e) { toast(e.message); }
+      };
+      const cancel = f.querySelector('[data-cancel]');
+      if (cancel) cancel.onclick = () => { openProduct = null; renderProducts(); };
+    });
+    document.getElementById('addProd').onclick = () => { openProduct = 'new'; renderProducts(); window.scrollTo(0, 0); };
+    document.getElementById('addCat').onclick = async () => {
+      const name = prompt('Название категории'); if (!name) return;
+      try { await api('/categories', { method: 'POST', body: { name, sort: cats.length + 1 } }); toast('Категория добавлена'); renderProducts(); } catch (e) { toast(e.message); }
+    };
+  }
+
+  // не перерисовываем, пока человек что-то вводит
+  const editing = () => !!document.querySelector('textarea:focus, select:focus, input:focus');
+  setInterval(() => { if (token && tab === 'orders' && !document.hidden && !editing()) loadOrders(); }, 30000);
+  token ? renderShell() : renderLogin();
+})();
+</script>
+</body>
+</html>

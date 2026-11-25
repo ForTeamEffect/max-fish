@@ -1,0 +1,16 @@
+# Вариант без Docker: Node 20 + системный Postgres.
+# cp deploy/fish.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now fish
+[Unit]
+Description=Fish orders mini app
+After=network.target postgresql.service
+
+[Service]
+WorkingDirectory=/opt/max-fish
+EnvironmentFile=/opt/max-fish/.env
+ExecStart=/usr/bin/node server/index.js
+Restart=always
+User=www-data
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target

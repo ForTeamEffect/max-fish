@@ -1,0 +1,31 @@
+# Приложение + PostgreSQL. Наружу слушает только 127.0.0.1:3000 — за nginx с HTTPS.
+# Если Postgres уже стоит на сервере — уберите сервис db и укажите DATABASE_URL в .env.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fish
+      POSTGRES_USER: fish
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD в .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fish -d fish"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://fish:${POSTGRES_PASSWORD}@db:5432/fish
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
