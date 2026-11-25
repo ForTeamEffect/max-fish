@@ -227,3 +227,7 @@ input, textarea { font: inherit; color: inherit; }
 .open-links a.alt { background: var(--card); color: var(--link); border: 1px solid var(--line); }
 .fatal-box .small { font-size: 13px; }
 .fatal-box .small a { color: var(--hint); }
+
+/* принудительная перерисовка после возврата из фона (см. repaint() в app.js) */
+html.repaint body { transform: translateZ(0); }
+.fatal-box .primary { margin-top: 12px; }

@@ -38,7 +38,10 @@
     }
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
-      const err = new Error(data.error || 'Ошибка ' + r.status);
+      const msg = r.status === 401 && state.platform.name !== 'web'
+        ? 'Сессия устарела: закройте приложение и откройте его снова из чата с ботом.'
+        : data.error || 'Ошибка ' + r.status;
+      const err = new Error(msg);
       err.status = r.status;
       throw err;
     }
@@ -464,12 +467,39 @@
     }));
     document.querySelectorAll('input[name=payment_method]').forEach((r) => r.addEventListener('change', updateBar));
     ['name', 'phone', 'address'].forEach((id) => $(id).addEventListener('change', saveDraft));
-    // вернулись из банковского приложения — обновим статусы
+    // Возврат в приложение: из шторки, после блокировки экрана, из банковского приложения
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState !== 'visible') return;
-      if (state.screen === 'orders') renderOrders();
-      if (state.screen === 'done' && state.lastOrder && state.lastOrder.payment_method === 'sbp') checkPaid(state.lastOrder.id);
+      if (document.visibilityState === 'hidden') { state.hiddenAt = Date.now(); return; }
+      resume();
     });
+    window.addEventListener('pageshow', (e) => { if (e.persisted) resume(); });
+    window.addEventListener('focus', resume);
+    state.platform.onResume(resume);
+  }
+
+  // Перерисовка: Android WebView после долгого простоя иногда показывает пустой экран,
+  // пока страница не изменится, — принудительно заставляем браузер пересчитать раскладку.
+  function repaint() {
+    const el = document.documentElement;
+    el.classList.add('repaint');
+    void el.offsetHeight;
+    requestAnimationFrame(() => { el.classList.remove('repaint'); void el.offsetHeight; });
+  }
+
+  const STALE_MS = 10 * 60 * 1000;     // каталог старше 10 минут — тихо обновляем
+  const RELOAD_MS = 60 * 60 * 1000;    // простой больше часа на каталоге — перезапуск страницы
+  function resume() {
+    if (resume._t && Date.now() - resume._t < 1000) return;   // события приходят пачкой
+    resume._t = Date.now();
+    repaint();
+    if (!state.ready) return;
+    const idle = state.hiddenAt ? Date.now() - state.hiddenAt : 0;
+    state.hiddenAt = 0;
+    const formBusy = state.screen === 'checkout' || state.submitting;
+    if (idle > RELOAD_MS && !formBusy) { location.reload(); return; }
+    if (!state.catalogOk || Date.now() - state.catalogAt > STALE_MS) loadCatalog().catch(() => {});
+    if (state.screen === 'orders') renderOrders();
+    if (state.screen === 'done' && state.lastOrder && state.lastOrder.payment_method === 'sbp') checkPaid(state.lastOrder.id);
   }
 
   async function checkPaid(id) {
@@ -489,6 +519,8 @@
     state.categories = data.categories;
     state.products = data.products;
     state.byId = new Map(data.products.map((p) => [p.id, p]));
+    state.catalogOk = true;
+    state.catalogAt = Date.now();
     loadCart();
     renderCats();
     renderProducts();
@@ -501,15 +533,33 @@
     f.innerHTML = msg;
     f.hidden = false;
   }
+  function fatalRetry(msg) {
+    fatal(`<div class="fatal-box">${icon('fish', 'logo big')}<p>${esc(msg)}</p>
+      <button type="button" class="primary" id="reloadBtn">Обновить</button></div>`);
+    $('reloadBtn').addEventListener('click', () => location.reload());
+  }
 
   async function init() {
+    // Если что-то зависло на старте — не оставляем пустой экран, а даём кнопку «Обновить»
+    const watchdog = setTimeout(() => { if (!state.ready) fatalRetry('Не удалось загрузить приложение. Проверьте интернет и попробуйте ещё раз.'); }, 15000);
+    try {
+      await start();
+    } catch (e) {
+      console.error(e);
+      fatalRetry(e.message || 'Не удалось загрузить приложение');
+    } finally {
+      clearTimeout(watchdog);
+    }
+  }
+
+  async function start() {
     state.platform = await window.platformReady;
     document.documentElement.dataset.platform = state.platform.name;
     bind();
     try {
       state.config = await api('/api/config');
     } catch (e) {
-      return fatal(esc(e.message));
+      return fatalRetry(e.message);
     }
     if (state.platform.name === 'web' && !state.config.allowBrowser) {
       const c = state.config;
@@ -533,10 +583,13 @@
     if (!state.config.deliveryEnabled) $('deliveryField').querySelector('input[value=delivery]').closest('label').hidden = true;
     if (!state.config.paymentsEnabled) $('payField').hidden = true;
 
+    state.ready = true;
+    $('fatal').hidden = true;
     try {
       await loadCatalog();
     } catch (e) {
-      $('products').innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+      $('products').innerHTML = `<div class="empty">${esc(e.message)}<br><button type="button" class="link-btn" id="retryCatalog">Повторить</button></div>`;
+      $('retryCatalog').addEventListener('click', () => loadCatalog().catch((er) => toast(er.message)));
     }
     api('/api/me').then((me) => { state.me = me; if (state.screen === 'checkout') prefillForm(); }).catch(() => {});
   }

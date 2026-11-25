@@ -37,7 +37,7 @@ module.exports = {
   // Открытие приложения в обычном браузере без подписи мессенджера (только для отладки!)
   allowBrowser: env.ALLOW_BROWSER === '1',
   // Сколько секунд считаем initData свежими
-  initDataTtl: Number(env.INIT_DATA_TTL || 86400),
+  initDataTtl: Number(env.INIT_DATA_TTL || 604800),
 
   adminToken: env.ADMIN_TOKEN || '',
   // Вход в админку по логину/паролю (выдаёт ADMIN_TOKEN). Пусто — только по токену.

@@ -5,10 +5,12 @@
   const TG_SDK = 'https://telegram.org/js/telegram-web-app.js';
   const MAX_SDK = 'https://st.max.ru/js/max-web-app.js';
 
-  // Официальный SDK, при недоступности — локальная копия из /vendor
+  // Сначала локальная копия SDK (свой сервер в РФ отвечает быстро), при сбое — официальный CDN.
+  // telegram.org из РФ часто тормозит: раньше после долгого простоя WebView перезагружался
+  // и до 5–10 секунд показывал пустой экран, ожидая SDK.
   async function load(src) {
-    if (await loadOne(src)) return true;
-    return loadOne('vendor/' + src.split('/').pop());
+    if (await loadOne('vendor/' + src.split('/').pop() + '?v=2')) return true;
+    return loadOne(src);
   }
 
   function loadOne(src) {
@@ -18,14 +20,18 @@
       s.onload = () => resolve(true);
       s.onerror = () => resolve(false);
       document.head.appendChild(s);
-      setTimeout(() => resolve(false), 5000);
+      setTimeout(() => resolve(false), 4000);
     });
   }
 
   const hash = location.hash || '';
   const query = location.search || '';
-  const looksTelegram = /tgWebApp/.test(hash) || /tgWebApp/.test(query);
-  const looksMax = !looksTelegram && /WebAppData|WebAppPlatform/.test(hash);
+  // При перезагрузке WebView параметры из адреса могут пропасть — помним платформу в sessionStorage
+  let remembered = '';
+  try { remembered = sessionStorage.getItem('fish:platform') || ''; } catch (e) {}
+  const looksTelegram = /tgWebApp/.test(hash) || /tgWebApp/.test(query) || (!hash && remembered === 'telegram');
+  const looksMax = !looksTelegram && (/WebAppData|WebAppPlatform/.test(hash) || (!hash && remembered === 'max'));
+  const remember = (pl) => { try { if (pl.name !== 'web') sessionStorage.setItem('fish:platform', pl.name); } catch (e) {} return pl; };
 
   function telegram() {
     const tg = window.Telegram && window.Telegram.WebApp;
@@ -82,6 +88,12 @@
       haptic(type) { try { tg.HapticFeedback.notificationOccurred(type); } catch (e) {} },
       tap() { try { tg.HapticFeedback.impactOccurred('light'); } catch (e) {} },
       confirmClose(on) { try { on ? tg.enableClosingConfirmation() : tg.disableClosingConfirmation(); } catch (e) {} },
+      close() { try { tg.close(); } catch (e) {} },
+      // Возврат из свёрнутого состояния (шторка, Bot API 8.0) и смена размера окна
+      onResume(cb) {
+        try { tg.onEvent('activated', cb); } catch (e) {}
+        try { tg.onEvent('viewportChanged', (e) => { if (!e || e.isStateStable) cb(); }); } catch (e) {}
+      },
     };
   }
 
@@ -114,6 +126,8 @@
       haptic(type) { try { w.HapticFeedback.notificationOccurred(type); } catch (e) {} },
       tap() { try { w.HapticFeedback.impactOccurred('light'); } catch (e) {} },
       confirmClose(on) { try { on ? w.enableClosingConfirmation() : w.disableClosingConfirmation(); } catch (e) {} },
+      close() { try { w.close(); } catch (e) {} },
+      onResume() {},
     };
   }
 
@@ -130,24 +144,24 @@
       openLink(url) { window.open(url, '_blank') || (location.href = url); },
       openSupport(url) { window.open(url, '_blank') || (location.href = url); },
       back: { show() {}, hide() {} },
-      haptic() {}, tap() {}, confirmClose() {},
+      haptic() {}, tap() {}, confirmClose() {}, close() {}, onResume() {},
     };
   }
 
   window.platformReady = (async () => {
     if (looksTelegram) {
       await load(TG_SDK);
-      return telegram() || web();
+      const t = telegram();
+      if (t) return remember(t);
     }
     if (looksMax) {
       await load(MAX_SDK);
-      return max() || web();
+      const m = max();
+      if (m) return remember(m);
     }
-    // Параметры могли пропасть из адреса (перезагрузка) — пробуем оба SDK
-    await load(MAX_SDK);
-    const m = max();
-    if (m) return m;
-    await load(TG_SDK);
-    return telegram() || web();
+    // Параметры пропали из адреса — пробуем оба SDK (локальные копии, это быстро)
+    if (!looksMax) { await load(MAX_SDK); const m = max(); if (m) return remember(m); }
+    if (!looksTelegram) { await load(TG_SDK); const t = telegram(); if (t) return remember(t); }
+    return web();
   })();
 })();
