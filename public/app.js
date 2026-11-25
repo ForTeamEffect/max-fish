@@ -25,6 +25,29 @@
   const round3 = (n) => Math.round(n * 1000) / 1000;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // ---------- отчёты об ошибках (бот пришлёт их админам) ----------
+  const reported = new Set();
+  function report(message, extra = {}) {
+    try {
+      message = String(message || '').slice(0, 300);
+      if (!message || reported.has(message) || reported.size > 10) return;
+      reported.add(message);
+      fetch('/api/client-error', {
+        method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message, platform: state.platform && state.platform.name, ua: navigator.userAgent, ...extra }),
+      }).catch(() => {});
+    } catch (e) {}
+  }
+  window.addEventListener('error', (e) => {
+    // «Script error.» — ошибки чужих скриптов без подробностей (расширения, SDK), шума больше чем пользы
+    if (!e.message || e.message === 'Script error.' || (e.filename && !e.filename.startsWith(location.origin))) return;
+    report(e.message, { where: 'JS', source: (e.filename || '').replace(location.origin, ''), line: e.lineno });
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const r = e.reason;
+    report((r && r.message) || String(r), { where: 'Promise' });
+  });
+
   // ---------- API ----------
   async function api(path, opts = {}) {
     const headers = { 'Content-Type': 'application/json', 'X-Platform': state.platform.name };
@@ -302,6 +325,8 @@
       showDone(res);
     } catch (e) {
       if (e.status === 409) await loadCatalog().catch(() => {});
+      // 4xx — обычные ошибки ввода/лимиты; админу шлём сбои сервера и сети
+      if (!e.status || e.status >= 500) report('Заказ не отправился: ' + e.message, { where: 'оформление' });
       showError(e.message);
     } finally {
       state.submitting = false;
@@ -534,6 +559,7 @@
     f.hidden = false;
   }
   function fatalRetry(msg) {
+    report(msg, { where: 'экран ошибки' });
     fatal(`<div class="fatal-box">${icon('fish', 'logo big')}<p>${esc(msg)}</p>
       <button type="button" class="primary" id="reloadBtn">Обновить</button></div>`);
     $('reloadBtn').addEventListener('click', () => location.reload());
@@ -588,6 +614,7 @@
     try {
       await loadCatalog();
     } catch (e) {
+      if (e.status !== 401) report('Каталог не загрузился: ' + e.message, { where: 'каталог' });
       $('products').innerHTML = `<div class="empty">${esc(e.message)}<br><button type="button" class="link-btn" id="retryCatalog">Повторить</button></div>`;
       $('retryCatalog').addEventListener('click', () => loadCatalog().catch((er) => toast(er.message)));
     }

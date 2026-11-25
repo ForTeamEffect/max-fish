@@ -8,6 +8,7 @@ const migrate = require('./migrate');
 const { identify, verifyTelegramContact, requireAdmin } = require('./auth');
 const { normalizePhone, verifyMaxContact } = require('./phone');
 const notify = require('./notify');
+const alerts = require('./alerts');
 const yookassa = require('./payments/yookassa');
 const legal = require('./legal');
 
@@ -116,6 +117,24 @@ app.get('/legal/:doc', (req, res, next) => {
   const html = legal.page(req.params.doc);
   if (!html) return next();
   res.type('html').set('Cache-Control', 'no-cache').send(html);
+});
+
+// Ошибки из мини-приложения (window.onerror, сбой запуска) → оповещение админам.
+// Без авторизации — её может не быть как раз из-за ошибки; поэтому жёсткий лимит и обрезка.
+app.post('/api/client-error', (req, res) => {
+  res.sendStatus(204);
+  if (!rateLimit(`cerr:${req.ip}`, 5, 10 * 60 * 1000)) return;
+  const b = req.body || {};
+  const str = (v, n) => String(v ?? '').slice(0, n);
+  const message = str(b.message, 300);
+  if (!message) return;
+  const platform = ['telegram', 'max', 'web'].includes(b.platform) ? b.platform : '?';
+  const where = [str(b.where, 60), b.source ? `${str(b.source, 120)}:${Number(b.line) || 0}` : ''].filter(Boolean).join(' · ');
+  console.error('[client]', platform, message, where);
+  alerts.alert(`Мини-приложение (${platform === 'telegram' ? 'Telegram' : platform === 'max' ? 'MAX' : 'браузер'})`, message, {
+    details: [where, str(b.ua, 160)].filter(Boolean).join('\n'),
+    key: `client|${message.replace(/\d+/g, '#')}`,
+  });
 });
 
 app.get('/api/catalog', wrap(async (req, res) => {
@@ -245,6 +264,7 @@ app.post('/api/orders', customerAuth, wrap(async (req, res) => {
       order.payment_status = 'pending';
     } catch (e) {
       console.error('[payment]', e.message);
+      alerts.alert('Оплата СБП', `Не удалось создать платёж для заявки №${order.id}: ${e.message}`);
       paymentError = 'Не удалось создать платёж. Заявка принята — оплатить можно позже из «Мои заказы» или при получении.';
     }
   }
@@ -382,6 +402,7 @@ async function handleTgUpdate(update) {
     }
   } catch (e) {
     console.error('[tg]', e.message);
+    alerts.alert('Telegram-бот', e.message);
   }
 }
 
@@ -396,15 +417,18 @@ async function tgPollLoop() {
   let offset = 0;
   try { await notify.tgCall('deleteWebhook', {}); } catch (e) { console.error('[tg poll] deleteWebhook:', e.message); }
   console.log('[tg poll] started');
+  const health = alerts.streak('Telegram: связь с ботом (через прокси)');
   for (;;) {
     try {
       const updates = await notify.tgCall('getUpdates', { offset, timeout: 50, allowed_updates: ['message'] }, 65000);
+      health.ok();
       for (const u of updates || []) {
         offset = u.update_id + 1;
         await handleTgUpdate(u);
       }
     } catch (e) {
       console.error('[tg poll]', e.message);
+      health.fail(e);
       await new Promise((r) => setTimeout(r, 5000));
     }
   }
@@ -428,6 +452,7 @@ async function handleMaxUpdate(u) {
     }
   } catch (e) {
     console.error('[max]', e.message);
+    alerts.alert('MAX-бот', e.message);
   }
 }
 
@@ -447,14 +472,17 @@ async function maxPollLoop() {
   } catch (e) { console.error('[max poll] subscriptions:', e.message); }
   console.log('[max poll] started');
   let marker = null;
+  const health = alerts.streak('MAX: связь с ботом');
   for (;;) {
     try {
       const q = `/updates?timeout=30&limit=100&types=message_created,bot_started${marker != null ? `&marker=${marker}` : ''}`;
       const r = await notify.maxCall('GET', q, undefined, 45000);
+      health.ok();
       if (r && r.marker != null) marker = r.marker;
       for (const u of (r && r.updates) || []) await handleMaxUpdate(u);
     } catch (e) {
       console.error('[max poll]', e.message);
+      health.fail(e);
       await new Promise((res) => setTimeout(res, 5000));
     }
   }
@@ -590,7 +618,18 @@ app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
   if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'bad json' });
   console.error(err);
+  alerts.alert('Сервер', `${req.method} ${req.path}: ${err.message}`, { key: `500|${req.method} ${req.route ? req.route.path : req.path}|${err.message}` });
   res.status(500).json({ error: 'Внутренняя ошибка. Попробуйте ещё раз.' });
+});
+
+process.on('unhandledRejection', (e) => {
+  console.error('[unhandledRejection]', e);
+  alerts.alert('Сервер', `Необработанная ошибка: ${(e && e.message) || e}`);
+});
+process.on('uncaughtException', (e) => {
+  console.error('[uncaughtException]', e);
+  alerts.alert('Сервер упал и перезапускается', (e && e.stack) || String(e));
+  setTimeout(() => process.exit(1), 3000);   // даём оповещению уйти; systemd поднимет сервис
 });
 
 if (require.main === module) {

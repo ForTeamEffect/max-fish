@@ -64,6 +64,14 @@ module.exports = {
     // 1 — забирать обновления опросом GET /updates (вебхук MAX не ходит на нестандартный порт)
     polling: env.MAX_POLLING === '1',
   },
+  // Оповещения об ошибках. По умолчанию — те же получатели, что и для заявок.
+  alerts: {
+    enabled: env.ALERTS !== '0',
+    tgChatIds: env.ALERT_TG_CHAT_IDS !== undefined ? list(env.ALERT_TG_CHAT_IDS) : list(env.TG_ADMIN_CHAT_IDS),
+    maxChatIds: env.ALERT_MAX_CHAT_IDS !== undefined ? list(env.ALERT_MAX_CHAT_IDS) : list(env.MAX_ADMIN_CHAT_IDS),
+    maxUserIds: env.ALERT_MAX_USER_IDS !== undefined ? list(env.ALERT_MAX_USER_IDS) : list(env.MAX_ADMIN_USER_IDS),
+    repeatMin: Number(env.ALERT_REPEAT_MIN || 15),
+  },
   yookassa: {
     shopId: env.YOOKASSA_SHOP_ID || '',
     secretKey: env.YOOKASSA_SECRET_KEY || '',

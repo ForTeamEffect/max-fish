@@ -94,7 +94,10 @@ async function notifyAdmins(html) {
   for (const id of config.max.adminChatIds) jobs.push(maxSend(`chat_id=${encodeURIComponent(id)}`, text(true)));
   for (const id of config.max.adminUserIds) jobs.push(maxSend(`user_id=${encodeURIComponent(id)}`, text(true)));
   const res = await Promise.allSettled(jobs);
-  res.filter((r) => r.status === 'rejected').forEach((r) => console.error('[notify]', r.reason.message));
+  const failed = res.filter((r) => r.status === 'rejected');
+  failed.forEach((r) => console.error('[notify]', r.reason.message));
+  // уведомление о заявке не дошло — сообщим тем, до кого дойдёт (lazy require: alerts зависит от notify)
+  if (failed.length) require('./alerts').alert('Уведомления о заявках', `Не доставлено ${failed.length} из ${jobs.length}: ${failed[0].reason.message}`);
 }
 
 /** Сообщение клиенту в тот мессенджер, откуда пришла заявка. */
