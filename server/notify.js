@@ -26,8 +26,22 @@ if (config.telegram.proxy) {
   tgFetch = undici.fetch;
 }
 
+// Канал до Telegram (VLESS) бывает нестабилен: часть новых соединений зависает на рукопожатии.
+// Обычные вызовы повторяем при сетевой ошибке; getUpdates не повторяем — его и так крутит цикл опроса.
 async function tgCall(method, body, timeoutMs = 10000) {
   if (!config.telegram.botToken) return null;
+  const attempts = method === 'getUpdates' ? 1 : 3;
+  for (let i = 1; ; i++) {
+    try {
+      return await tgCallOnce(method, body, method === 'getUpdates' ? timeoutMs : Math.min(timeoutMs, 8000));
+    } catch (e) {
+      if (e.tgApi || i >= attempts) throw e;   // ответ Telegram с ошибкой — повтор не поможет
+      await new Promise((r) => setTimeout(r, 500 * i));
+    }
+  }
+}
+
+async function tgCallOnce(method, body, timeoutMs) {
   const r = await tgFetch(`https://api.telegram.org/bot${config.telegram.botToken}/${method}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -36,7 +50,11 @@ async function tgCall(method, body, timeoutMs = 10000) {
     ...(tgDispatcher ? { dispatcher: tgDispatcher } : {}),
   });
   const j = await r.json().catch(() => ({}));
-  if (!j.ok) throw new Error(`telegram ${method}: ${j.description || r.status}`);
+  if (!j.ok) {
+    const err = new Error(`telegram ${method}: ${j.description || r.status}`);
+    err.tgApi = r.status < 500;   // 5xx (Bad Gateway) — можно повторить
+    throw err;
+  }
   return j.result;
 }
 

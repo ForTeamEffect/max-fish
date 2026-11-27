@@ -420,7 +420,7 @@ async function tgPollLoop() {
   const health = alerts.streak('Telegram: связь с ботом (через прокси)');
   for (;;) {
     try {
-      const updates = await notify.tgCall('getUpdates', { offset, timeout: 50, allowed_updates: ['message'] }, 65000);
+      const updates = await notify.tgCall('getUpdates', { offset, timeout: 25, allowed_updates: ['message'] }, 35000);
       health.ok();
       for (const u of updates || []) {
         offset = u.update_id + 1;
