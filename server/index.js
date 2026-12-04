@@ -569,7 +569,8 @@ function productFields(b) {
     unit: str(b.unit, 10) || 'кг',
     step: Number(b.step) || 1,
     min_qty: Number(b.min_qty) || Number(b.step) || 1,
-    image_url: str(b.image_url, 500) || null,
+    // https-ссылка или файл с нашего сервера (/img/...)
+    image_url: /^(https:\/\/|\/(?!\/))\S+$/.test(str(b.image_url, 500)) ? str(b.image_url, 500) : null,
     in_stock: b.in_stock !== false,
     sort: Number(b.sort) || 0,
   };
@@ -610,7 +611,10 @@ app.get('/health', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 app.use(express.static(path.join(__dirname, '..', 'public'), {
-  setHeaders: (res, p) => { if (p.endsWith('.html')) res.set('Cache-Control', 'no-cache'); },
+  setHeaders: (res, p) => {
+    if (p.endsWith('.html')) res.set('Cache-Control', 'no-cache');
+    else if (p.includes(`${path.sep}img${path.sep}`)) res.set('Cache-Control', 'public, max-age=604800');
+  },
 }));
 
 // ---------- ошибки ----------

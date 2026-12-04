@@ -326,7 +326,7 @@
         <label class="field"><span>Единица</span><select name="unit">${['кг', 'шт', 'уп', 'г'].map((u) => `<option ${p.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select></label>
         <label class="field"><span>Шаг (+/−)</span><input name="step" type="number" inputmode="decimal" step="0.001" min="0.001" value="${p.step ?? 1}"></label>
         <label class="field"><span>Минимум</span><input name="min_qty" type="number" inputmode="decimal" step="0.001" min="0.001" value="${p.min_qty ?? 1}"></label>
-        <label class="field full"><span>Фото (ссылка)</span><input name="image_url" type="url" inputmode="url" value="${esc(p.image_url || '')}" placeholder="https://…"></label>
+        <label class="field full"><span>Фото (ссылка)</span><input name="image_url" type="text" inputmode="url" value="${esc(p.image_url || '')}" placeholder="https://… или /img/products/1.webp"></label>
         <label class="field"><span>Порядок</span><input name="sort" type="number" inputmode="numeric" value="${p.sort ?? 0}"></label>
         <input type="hidden" name="in_stock" value="${p.in_stock !== false ? '1' : '0'}">
         <div class="acts">
