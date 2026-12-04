@@ -12,7 +12,7 @@
     "start": "node server/index.js",
     "migrate": "node server/migrate.js",
     "setup-bots": "node scripts/setup-bots.js",
-    "test": "node --test test/"
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "express": "^4.21.2",
